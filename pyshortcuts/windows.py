@@ -6,6 +6,7 @@ import sys
 import time
 from collections import namedtuple
 from pathlib import Path
+from subprocess import list2cmdline
 
 import platformdirs
 import win32com.client
@@ -133,7 +134,11 @@ def make_shortcut(script, name=None, working_dir=None, description=None, icon=No
     if ext != '.py' and ext in known_exes:
         executable = full_script
         full_script = ''
-    full_script = f'{full_script} {scut.arguments}'
+    # The script is one argument to Python. The caller's remaining arguments
+    # already have their own quoting.
+    if full_script:
+        full_script = list2cmdline([full_script])
+    full_script = f'{full_script} {scut.arguments}'.strip()
 
     # If we're on Anaconda Python, we need to wrap this
     # script in a batch file that activates an environment
@@ -143,7 +148,8 @@ def make_shortcut(script, name=None, working_dir=None, description=None, icon=No
         with open(runner, 'w') as fh:
             fh.write(ENVRUNNER)
         time.sleep(0.05)
-        full_script = f"{executable} {full_script}".strip()
+        if executable:
+            full_script = f"{list2cmdline([executable])} {full_script}".strip()
         executable = runner
 
     for (create, ofolder) in ((desktop, scut.desktop_dir),

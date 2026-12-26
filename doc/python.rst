@@ -45,6 +45,15 @@ Notes:
     2. Start Menu does not exist for Darwin / MacOSX
     3. executable defaults to the Python executable used to make shortcut.
 
+On Windows, use double quotes around a path with spaces to separate it from
+the arguments, especially when the file does not yet exist::
+
+    make_shortcut(r'"C:\My Project\main.py" --title "My App"')
+
+For an unquoted Windows command, the first part that names an existing file
+is used as the script path. If no file matches, the first space separates the
+command from its arguments.
+
 
 
 Making a shortcut for a python command

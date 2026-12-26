@@ -1,6 +1,8 @@
 """
 shortcut function
 """
+import os
+import re
 from collections import namedtuple
 from pathlib import Path
 
@@ -9,6 +11,24 @@ from .utils import fix_filename, get_pyexe, ico_ext, scut_ext
 Shortcut = namedtuple("Shortcut", ('name', 'description', 'icon', 'target',
                       'working_dir', 'script', 'full_script', 'arguments',
                       'desktop_dir', 'startmenu_dir'))
+
+
+def _split_script(command):
+    """Separate the script path without parsing or re-quoting its arguments."""
+    script, _, arguments = command.partition(' ')
+    if os.name == 'nt' and script not in ('_', '{}'):
+        quoted = re.match(r'^"([^"]+)"(?:\s+|$)', command)
+        if quoted:
+            return quoted.group(1), command[quoted.end():]
+
+        # An unquoted path can contain spaces. Stop at the first complete
+        # file name, retaining the original split for commands on PATH.
+        if arguments:
+            for boundary in re.finditer(r'\s+|$', command):
+                path = command[:boundary.start()]
+                if os.path.isfile(path):
+                    return path, command[boundary.end():]
+    return script, arguments
 
 
 def shortcut(script, userfolders, name=None, description=None,
@@ -44,13 +64,9 @@ def shortcut(script, userfolders, name=None, description=None,
     if not isinstance(script, str) or len(script) < 1:
         raise ValueError("`script` for shortcut must be a non-zero length string")
 
-    words = script.strip().split(' ', 1)
-    if len(words) < 2:
-        words.append('')
-
-    script, arguments = words[0], words[1]
+    script, arguments = _split_script(script.strip())
     if script in ('_', '{}'):
-        script = words[0] = get_pyexe()
+        script = get_pyexe()
 
     full_script = Path(script).as_posix()
 
