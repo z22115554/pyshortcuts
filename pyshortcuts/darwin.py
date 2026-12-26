@@ -2,9 +2,11 @@
 Create desktop shortcuts for Darwin / MacOS
 """
 import os
+import shlex
 import shutil
 import subprocess
 from collections import namedtuple
+from html import escape
 from pathlib import Path
 
 from .utils import get_homedir, get_pyexe
@@ -92,13 +94,9 @@ def make_shortcut(script, name=None, description=None, icon=None, working_dir=No
         if Path(scut.full_script) == Path(executable):
             executable = ''
 
-    osascript = f'{full_script} {scut.arguments}'
-    osascript = osascript.replace(' ', '\\ ')
-
-    if executable:
-        cmd = f"{executable} {full_script} {scut.arguments}"
-    else:
-        cmd = f"{full_script} {scut.arguments}"
+    # Quote the paths for the shell, leaving the caller's arguments intact.
+    paths = [executable, full_script] if executable else [full_script]
+    cmd = f"{shlex.join(paths)} {scut.arguments}".strip()
 
     dest_dirs = []
     if desktop:
@@ -185,7 +183,7 @@ def _build_app_bundle(dest, scut, cmd, executable, terminal):
                 <key>ActionParameters</key>
                 <dict>
                     <key>COMMAND_STRING</key>
-                    <string>{cmd} &gt; /dev/null 2&gt;&amp;1 &amp;</string>
+                    <string>{escape(cmd, quote=False)} &gt; /dev/null 2&gt;&amp;1 &amp;</string>
                     <key>CheckedForUserDefaultShell</key>
                     <true/>
                     <key>inputMethod</key>
@@ -281,7 +279,7 @@ def _build_app_bundle(dest, scut, cmd, executable, terminal):
             fout.write(info.format(**opts))
 
         # Create AppleScript launcher
-        cmd_escaped = cmd.replace('"', '\\"')
+        cmd_escaped = cmd.replace('\\', '\\\\').replace('"', '\\"')
         text = ['#!/usr/bin/osascript',
                 'tell application "Terminal"',
                 f'    do script "{cmd_escaped}"',

@@ -16,18 +16,21 @@ Shortcut = namedtuple("Shortcut", ('name', 'description', 'icon', 'target',
 def _split_script(command):
     """Separate the script path without parsing or re-quoting its arguments."""
     script, _, arguments = command.partition(' ')
-    if os.name == 'nt' and script not in ('_', '{}'):
-        quoted = re.match(r'^"([^"]+)"(?:\s+|$)', command)
-        if quoted:
-            return quoted.group(1), command[quoted.end():]
+    if script in ('_', '{}'):
+        return script, arguments
 
-        # An unquoted path can contain spaces. Stop at the first complete
-        # file name, retaining the original split for commands on PATH.
-        if arguments:
-            for boundary in re.finditer(r'\s+|$', command):
-                path = command[:boundary.start()]
-                if os.path.isfile(path):
-                    return path, command[boundary.end():]
+    if command.startswith('"') or (os.name != 'nt' and command.startswith("'")):
+        path, closing, rest = command[1:].partition(command[0])
+        if path and closing and (not rest or rest[0].isspace()):
+            return path, rest.lstrip()
+
+    # An unquoted path can contain spaces. Stop at the first complete
+    # file name, retaining the original split for commands on PATH.
+    if arguments:
+        for boundary in re.finditer(r'\s+|$', command):
+            path = command[:boundary.start()]
+            if os.path.isfile(path):
+                return path, command[boundary.end():]
     return script, arguments
 
 

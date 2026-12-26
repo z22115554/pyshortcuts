@@ -18,6 +18,19 @@ Icon={icon:s}
 Exec={execstring:s}
 """
 
+
+def _quote_exec_path(path):
+    """Quote one literal path for the desktop entry Exec key."""
+    path = path.replace('%', '%%')
+    if not any(c in path for c in " \t\n\r\"'\\><~|&;$*?#()`"):
+        return path
+    # Desktop entries unescape the string before parsing the command line.
+    for char in ('\\', '"', '`', '$'):
+        path = path.replace(char, '\\' + char)
+    path = path.replace('\\', '\\\\').replace('\n', '\\n').replace('\r', '\\r')
+    return f'"{path}"'
+
+
 def get_desktop(public=False):
     "get desktop location"
     homedir = get_homedir(public=public)
@@ -116,7 +129,9 @@ def make_shortcut(script, name=None, description=None, icon=None, working_dir=No
         if Path(scut.full_script) == Path(executable):
             executable = ''
 
-    execstring=f"{executable:s} {full_script:s} {scut.arguments:s}".strip()
+    paths = [executable, full_script] if executable else [full_script]
+    command = ' '.join(_quote_exec_path(path) for path in paths)
+    execstring = f"{command} {scut.arguments}".strip()
 
     text = DESKTOP_FORM.format(name=scut.name, desc=scut.description,
                                workdir=scut.working_dir,
